@@ -33,6 +33,7 @@ public:
 	int get_num_collisions();
 	shared_ptr<Particle> get_collision_target();
 	double get_collision_theta();
+	bool get_collision_inelastic();  //type of the next collision: true = inelastic. Declared and counted only
 
 private:
 	bool use_temp_profile;       // flag for whether or not temperature profile is available
