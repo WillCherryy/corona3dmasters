@@ -12,6 +12,7 @@
 #include <iostream>
 #include <sstream>
 #include <fstream>
+#include <random>
 #include "Particle_CO.hpp"
 #include "Particle_CO2.hpp"
 #include "Particle_H.hpp"
