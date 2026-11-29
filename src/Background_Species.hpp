@@ -44,6 +44,7 @@ private:
 	int collision_target;        // index of particle in bg_parts to be used for next collision
 	Planet my_planet;            // contains planet mass, radius, and gravitational constant
 	double collision_theta;      // angle (in radians) to be used for next collision
+	bool collision_inelastic; 	 // true if the next collision is declared inelastic
 	double ref_temp;             // temperature (in Kelvin) at reference height
 	double ref_height;           // height (in cm above planet surface) to extrapolate densities from if no profile available
 	double ref_g;                // acceleration due to gravity (G*M/r^2) at reference height
