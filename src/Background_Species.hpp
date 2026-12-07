@@ -85,6 +85,9 @@ private:
 
 	// scans imported differential scattering CDF for new collision theta
 	double find_new_theta(int part_index, double energy);
+	
+	// declares whether a collision with this species at this energy (eV) is inelastic: probability 1 - sigma_elastic / sigma_total
+	bool is_collision_inelastic(int part_index, double energy, double total_sigma);
 
 	// get density from imported density profile if available
 	double get_density(double alt, int index);
