@@ -71,6 +71,12 @@ private:
 	vector<vector<double>> diff_sigma_energies;              // array of available differential cross section energies for each species
 	vector<vector<vector<vector<double>>>> diff_sigma_CDFs;  // CDFs built from imported differential cross section tables; used for looking up scattering angles
 
+	//declaration of the collision type (elastic/inelastic)
+	vector<shared_ptr<Interpolator>> elastic_interp;  // elastic cross-section tables (empty pointer = no table: every collision of that species is elastic)
+	vector<long> type_counts_el;                      // [species] collisions declared elastic
+	vector<long> type_counts_inel;                    // [species] collisions declared inelastic
+	mt19937_64 type_gen;                              // SEPARATE random generator for the declaration: the main random stream (and so every seeded result) is not touched
+
 	// returns collision energy in eV between particle 1 and particle 2
 	double calc_collision_e(shared_ptr<Particle> p1, shared_ptr<Particle> p2);
 
