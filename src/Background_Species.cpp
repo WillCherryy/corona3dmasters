@@ -138,6 +138,12 @@ Background_Species::Background_Species(int num_parts, string config_files[], Pla
 				energies_index = j+1;
 				diff_sigma_CDFs[i].resize(num_energies);
 			}
+			else if (parameters[j] == "elastic_sigma_file")
+			{
+				vector<double> e_el, s_el;
+				common::import_csv(values[j], e_el, s_el);
+				elastic_interp[i] = make_shared<Interpolator>(e_el, s_el);
+			}
 		}
 		bg_scaleheights[i].push_back(constants::k_b*ref_temp/(bg_parts[i]->get_mass()*ref_g));
 		bg_avg_v[i].push_back(sqrt(constants::k_b*ref_temp/bg_parts[i]->get_mass()));
