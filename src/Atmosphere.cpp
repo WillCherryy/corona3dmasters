@@ -401,6 +401,7 @@ void Atmosphere::run_simulation(double dt, int num_steps, double lower_bound, do
 
 
 	cout << "Number of collisions: " << bg_species.get_num_collisions() << endl;
+	bg_species.print_collision_type_stats();
 	cout << "Active particles remaining: " << active_parts << endl;
 	cout << "Number of day side escaped particles: " << day_escape_count << endl;
 	cout << "Number of night side escaped particles: " << night_escape_count << endl;
