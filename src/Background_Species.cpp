@@ -383,12 +383,14 @@ bool Background_Species::check_collision(shared_ptr<Particle> p, double dt)
 			}
 			energy[collision_target] = calc_collision_e(p, bg_parts[collision_target]);
 		}
+		collision_inelastic = is_collision_inelastic(collision_target, energy[collision_target], total_sig[collision_target]);   // declaration only: nothing else changes
 		collision_theta = find_new_theta(collision_target, energy[collision_target]);
 		return true;
 	}
 	else
 	{
 		collision_target = -1;
+		collision_inelastic = false;
 		return false;
 	}
 }
