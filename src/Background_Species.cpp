@@ -19,6 +19,7 @@ Background_Species::Background_Species() {
 	ref_g = 0.0;
 	collision_target = -1;
 	collision_theta = 0.0;
+	collision_inelastic = false;
 	my_dist = NULL;
 }
 
