@@ -68,6 +68,9 @@ Background_Species::Background_Species(int num_parts, string config_files[], Pla
 	avg_v_interp.resize(num_species);
 	diff_sigma_energies.resize(num_species);
 	diff_sigma_CDFs.resize(num_species);
+	elastic_interp.resize(num_species);
+	type_counts_el.assign(num_species, 0);
+	type_counts_inel.assign(num_species, 0);
 	for (int i=0; i<num_species; i++)
 	{
 		int num_energies = 0;
