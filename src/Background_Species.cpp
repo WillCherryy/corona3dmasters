@@ -473,6 +473,7 @@ bool Background_Species::get_collision_inelastic()
 {
 	return collision_inelastic;
 }
+
 // declares whether a collision with this species at this collision energy (eV) is inelastic. Probability of inelastic = 1 - sigma_elastic/sigma_total
 // (both interpolated at the collision energy). Uses the separate generator type_gen, so the main random stream is not used.
 bool Background_Species::is_collision_inelastic(int part_index, double energy, double total_sigma)
@@ -498,6 +499,27 @@ bool Background_Species::is_collision_inelastic(int part_index, double energy, d
 	}
 	return inelastic;
 }
+
+// prints, for each species with an elastic table, how many collisions were declared elastic / inelastic and the percentages
+void Background_Species::print_collision_type_stats()
+{
+	for (int i=0; i<num_species; i++)
+	{
+		if (!elastic_interp[i])
+		{
+			continue;
+		}
+		long n = type_counts_el[i] + type_counts_inel[i];
+		cout << "Collision types for " << bg_parts[i]->get_name() << ": " << n << " collisions";
+		if (n > 0)
+		{
+			cout << ", elastic " << type_counts_el[i] << " (" << 100.0*type_counts_el[i]/n << " %)";
+			cout << ", inelastic " << type_counts_inel[i] << " (" << 100.0*type_counts_inel[i]/n << " %)";
+		}
+		cout << endl;
+	}
+}
+
 // make a new differential cross section CDF and store at diff_sigma_CDFs[part_index][energy_index]
 void Background_Species::make_new_CDF(int part_index, int energy_index, vector<double> &angle, vector<double> &sigma)
 {
