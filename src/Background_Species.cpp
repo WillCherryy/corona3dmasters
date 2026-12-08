@@ -35,6 +35,8 @@ Background_Species::Background_Species(int num_parts, string config_files[], Pla
 	profile_top_alt = profile_top;
 	collision_target = -1;   // set to -1 when no collision happening
 	collision_theta = 0.0;
+	collision_inelastic = false;
+	type_gen.seed(20260101);   // fixed seed of the separate generator used only to declare the collision type
 	ref_g = (constants::G * my_planet.get_mass()) / (pow(my_planet.get_radius()+ref_height, 2.0));
 
 	if (temp_profile_filename != "")
