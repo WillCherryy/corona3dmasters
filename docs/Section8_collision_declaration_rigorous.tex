@@ -1,0 +1,252 @@
+% Section 8 (rigorous version): declaration of the collision type (elastic / inelastic) for H-CO2.
+% Uses the user's own macros (commitdiff, diffsnippet) and packages (mhchem for \ce, amsmath, enumitem). Commit hashes are those on `test`.
+% Every statement below was checked against the code at test tip a404c25 (built and run, see 8.4).
+
+\section{Declaration of the collision type}
+
+\subsection{What this step does, and does not do}
+After the partner species of a collision has been chosen, a collision with \ce{CO2} is \emph{declared} elastic or inelastic and counted.
+Nothing that follows depends on the declaration: the collision is still scattered with the elastic differential cross sections,
+the speed after the collision is unchanged, and the random number stream of the model is not used.
+The collision \emph{rate} and the partner selection use the total (elastic + inelastic) cross section; the elastic
+cross section enters only through the probability of declaring a collision inelastic.
+\begin{equation}
+    P_{\mathrm{inel}}(E) = 1 - \frac{\sigma_{\mathrm{el}}(E)}{\sigma_{\mathrm{tot}}(E)},
+    \qquad
+    P_{\mathrm{el}}(E) = \frac{\sigma_{\mathrm{el}}(E)}{\sigma_{\mathrm{tot}}(E)},
+\end{equation}
+where $E$ is the centre-of-mass collision energy (eV) computed by \texttt{calc\_collision\_e} for the sampled target velocity,
+and both cross sections (cm$^2$) are read at $E$ by linear interpolation.
+Species without an elastic table (\ce{O}, \ce{N2}, \ce{CO}) are never declared inelastic and are not counted.
+
+\subsection{Changes in Background\_Species.hpp}
+
+\subsubsection{Commit II (95496f6) - 29/11/2026: \texttt{\#include <random>}}
+\begin{diffsnippet}
++ #include <random>
+\end{diffsnippet}
+A preprocessor directive: before compilation the header \texttt{<random>} of the C++ standard library is inserted.
+It provides the engine class \texttt{std::mt19937\_64} used in Commit V. It must be in the header (not only the \texttt{.cpp})
+because the engine is a data member of the class declared there.
+It is not the source of the randomness; it only makes the engine type available.
+
+\subsubsection{Commit III-a (109e1cb) and III-b (5bd847d) - 29/11/2026: public functions}
+\begin{diffsnippet}
++ bool get_collision_inelastic();
++ void print_collision_type_stats();
+\end{diffsnippet}
+Both are declared in the \texttt{public} section, so that \texttt{Atmosphere} can call them; the declarations carry no code,
+the definitions are in \texttt{Background\_Species.cpp} (Commits XII and XIII).
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \texttt{bool get_collision\_inelastic()}: takes no argument, returns the stored type of the most recently selected collision
+    ($\texttt{true}=$ inelastic). \emph{It is not called anywhere in this step}; it is the hook for the next step, where the energy loss
+    will be applied only to collisions for which it returns \texttt{true}.
+    \item \texttt{void print_collision_type_stats()}: returns nothing; it writes the counts and percentages to standard output.
+\end{itemize}
+
+\subsubsection{Commit IV (cec9626) - 29/11/2026: the flag}
+\begin{diffsnippet}
++ bool collision_inelastic;
+\end{diffsnippet}
+A \texttt{private} data member, so the value written by \texttt{check\_collision} survives until it is read by
+\texttt{get\_collision\_inelastic}. It describes the \emph{current} collision only and is overwritten at every collision.
+It is private so that only the class itself can change it.
+
+\subsubsection{Commit V (2f592ea) - 07/12/2026: data members of the declaration}
+\begin{diffsnippet}
++ vector<shared_ptr<Interpolator>> elastic_interp;
++ vector<long> type_counts_el;
++ vector<long> type_counts_inel;
++ mt19937_64 type_gen;
+\end{diffsnippet}
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \texttt{elastic\_interp}: one entry per background species (index as in \texttt{bg\_parts}). An entry is a
+    \texttt{shared\_ptr} to an \texttt{Interpolator} holding $\sigma_{\mathrm{el}}(E)$, or a null pointer if the species has no
+    elastic table. A null pointer is the test ``no declaration for this species''. (A pointer is used rather than an
+    interpolator object because an interpolator cannot exist without data.)
+    \item \texttt{type\_counts\_el}, \texttt{type\_counts\_inel}: counters per species. \texttt{long} is 64-bit on the
+    Linux x86-64 system used (maximum $9.2\times10^{18}$); a 32-bit \texttt{int} would overflow at $2.1\times10^{9}$,
+    which a production run can approach (a 100-particle test already makes $1.6\times10^{6}$ collisions, so
+    $10^5$ particles make of order $10^{9}$).
+    \item \texttt{type\_gen}: a 64-bit Mersenne Twister, a deterministic pseudorandom generator whose state advances with
+    every call. It is separate from the generator of the model (\texttt{common::get\_rand}, a 32-bit \texttt{mt19937} seeded from
+    \texttt{rng\_seed}). If the declaration drew from the model's stream, every later random number of the run would change, so that
+    angles, free paths and escape results would differ from a run without the declaration even though the physics is unchanged;
+    a same-seed comparison could then not show that the declaration has no effect on the physics.
+\end{itemize}
+
+\subsubsection{Commit VI (77f08d0) - 07/12/2026: the declaration function}
+\begin{diffsnippet}
++ bool is_collision_inelastic(int part_index, double energy, double total_sigma);
+\end{diffsnippet}
+A \texttt{private} function (only \texttt{check\_collision} calls it). Arguments: \texttt{part\_index}, the index of the
+species; \texttt{energy}, the collision energy in \textbf{eV}; \texttt{total\_sigma}, the total cross section at that energy in
+\textbf{cm$^2$}. (The earlier text gave the unit of \texttt{total\_sigma} as eV; it is cm$^2$.) Returns \texttt{true} for inelastic.
+
+\subsection{Changes in Background\_Species.cpp}
+
+\subsubsection{Commit VII (b47379b) - 08/12/2026: default constructor}
+\begin{diffsnippet}
++ collision_inelastic = false;
+\end{diffsnippet}
+Initialises the flag in the default constructor, so that it never holds an undefined value (an uninitialised \texttt{bool}
+in C++ is indeterminate). \texttt{false} means ``no inelastic collision declared'', not ``an elastic collision occurred''.
+
+\subsubsection{Commit VIII (c11010f) - 08/12/2026: initialisation and seed}
+\begin{diffsnippet}
++ collision_inelastic = false;
++ type_gen.seed(20260101);
+\end{diffsnippet}
+The same initialisation in the constructor that is used in the simulation, and the seed of the declaration generator.
+The value 20260101 is arbitrary but fixed: given the same sequence of collisions the declarations are identical in
+every run, so the counts are reproducible. This should \textbf{stay}, not be removed after testing: a default-constructed
+\texttt{mt19937\_64} is also deterministic (seed 5489), so removing the line would not make the declaration random, only
+undocumented. Independent of the model's \texttt{rng\_seed}: changing \texttt{rng\_seed} changes the collisions and
+therefore which draw is used for which collision, but not the generator itself.
+
+\subsubsection{Commit IX (293e234) - 08/12/2026: sizing the arrays}
+\begin{diffsnippet}
++ elastic_interp.resize(num_species);
++ type_counts_el.assign(num_species, 0);
++ type_counts_inel.assign(num_species, 0);
+\end{diffsnippet}
+\texttt{resize(n)} gives the vector $n$ elements; the new \texttt{shared\_ptr} elements are empty (null), so
+\texttt{elastic\_interp} starts as $[\texttt{nullptr},\dots]$ for the four species. \texttt{assign(n,0)} replaces the contents
+with $n$ zeros, which starts the counters at zero. This is placed before the loop over species so that the configuration
+parsing of Commit X can write to element \texttt{i}.
+
+\subsubsection{Commit X (2798215) - 08/12/2026: reading \texttt{elastic\_sigma\_file}}
+\begin{diffsnippet}
++ else if (parameters[j] == "elastic_sigma_file")
++ {
++     vector<double> e_el, s_el;
++     common::import_csv(values[j], e_el, s_el);
++     elastic_interp[i] = make_shared<Interpolator>(e_el, s_el);
++ }
+\end{diffsnippet}
+The species configuration file is read into two parallel lists, \texttt{parameters} (first column) and \texttt{values}
+(second column); the loop over \texttt{j} is a chain of \texttt{if/else if} on the parameter name, so a key that has no branch is
+silently ignored. This new branch makes the key \texttt{elastic\_sigma\_file} meaningful: the 2-column csv (energy in eV, cross
+section in cm$^2$) is read, and an \texttt{Interpolator} is built from it and stored for species \texttt{i}. \texttt{import\_csv}
+reads every non-comment row and only the first two columns. The \texttt{Interpolator} copies its input, so the local vectors
+\texttt{e\_el}, \texttt{s\_el} may go out of scope. The key is placed in \texttt{CO2\_Mars\_HotH\_declare.cfg}, together
+with \texttt{total\_sigma\_file} pointing to the \emph{total} table; a species configuration without the key behaves as before.
+
+\subsubsection{Commit XI (b980b71) - 08/12/2026: where the declaration is made}
+\begin{diffsnippet}
++ collision_inelastic = is_collision_inelastic(collision_target, energy[collision_target], total_sig[collision_target]);
+  collision_theta = find_new_theta(collision_target, energy[collision_target]);
+...
+  collision_target = -1;
++ collision_inelastic = false;
+\end{diffsnippet}
+The call is placed inside \texttt{check\_collision}, after the partner has been chosen and before the angle is drawn; it uses
+no random number of the model, so \texttt{find\_new\_theta} is called with the same energy and the same state of the
+model's stream as before. Consistency of the energy: in \texttt{check\_collision} a target velocity is drawn for each species once per call
+(\texttt{init\_vonly}), \texttt{energy[i]} is calculated from it and \texttt{total\_sig[i]} is read at that energy; the same
+\texttt{energy[collision\_target]} and \texttt{total\_sig[collision\_target]} are then passed to the declaration and to the angle
+lookup, so the collision energy, the total cross section, the elastic cross section and the angle distribution all refer to
+one energy. The \texttt{else} branch (no collision) resets the flag, so the flag never carries a type from an earlier collision.
+
+\subsubsection{Commit XII (382ff12) - 08/12/2026: the function bodies}
+\begin{diffsnippet}
++ bool Background_Species::is_collision_inelastic(int part_index, double energy, double total_sigma)
++ {
++     if (!elastic_interp[part_index]) return false;
++     double p_el = elastic_interp[part_index]->linterp(energy) / total_sigma;
++     if (p_el > 1.0) p_el = 1.0;
++     double u = (double)(type_gen() >> 11) * (1.0 / 9007199254740992.0);
++     bool inelastic = (u >= p_el);
++     ...counters...
++     return inelastic;
++ }
+\end{diffsnippet}
+Line by line:
+\begin{enumerate}[leftmargin=*, itemsep=4pt]
+    \item If the species has no elastic table the function returns \texttt{false} (elastic) at once and \emph{does not draw a
+    random number and does not count}; species without a table are therefore unaffected.
+    \item $p_{\mathrm{el}}=\sigma_{\mathrm{el}}(E)/\sigma_{\mathrm{tot}}(E)$ (\texttt{linterp} clamps outside the table: below
+    0.001 eV and above 5 eV the end values are used for both tables).
+    \item The cap $p_{\mathrm{el}}\le1$ protects against $\sigma_{\mathrm{el}}>\sigma_{\mathrm{tot}}$ (which would give a
+    negative probability of the inelastic channel). It is not a physical correction. For the tables on \texttt{test}
+    (149 energies, the same grid, 0.001--5 eV) $\sigma_{\mathrm{el}}/\sigma_{\mathrm{tot}}$ lies between 0.469 and 0.815 at every
+    knot, so the cap is never active.
+    \item \texttt{type\_gen()} returns a uniformly distributed 64-bit integer. Shifting right by 11 bits keeps the upper 53
+    bits, an integer $k\in[0,2^{53}-1]$; multiplying by $2^{-53}=1/9007199254740992$ gives $u=k\,2^{-53}$, uniform on
+    $[0,1)$ with the full 53-bit resolution of a \texttt{double}, and exactly representable. (53 bits is the size of the mantissa of a double.)
+    \item $u\ge p_{\mathrm{el}}$ is declared inelastic. Since $P(u\ge p_{\mathrm{el}})=1-p_{\mathrm{el}}$ (to $2^{-53}$),
+    this is the probability $P_{\mathrm{inel}}$ of Eq.~(1): the unit interval is divided into $[0,p_{\mathrm{el}})$ (elastic)
+    and $[p_{\mathrm{el}},1)$ (inelastic), and the interval in which $u$ falls decides.
+    \item The matching counter of species \texttt{part\_index} is increased, and the result is returned.
+\end{enumerate}
+\texttt{get\_collision\_inelastic} simply returns the stored flag. Independence: successive draws of a Mersenne Twister
+are, for this purpose, independent and uniform, so the declarations are independent Bernoulli trials with probabilities $P_{\mathrm{inel}}(E_k)$
+that depend on the collision energy $E_k$ of collision $k$.
+
+\subsubsection{Commit XIII (1b4cb6e) - 08/12/2026: statistics}
+\begin{diffsnippet}
++ void Background_Species::print_collision_type_stats()
+\end{diffsnippet}
+For each species with an elastic table it prints $n=n_{\mathrm{el}}+n_{\mathrm{inel}}$ and
+$100\,n_{\mathrm{el}}/n$ and $100\,n_{\mathrm{inel}}/n$ (\texttt{100.0*} forces floating-point division; with two integers the
+division would truncate to 0). The test \texttt{n > 0} avoids division by zero when no collision has occurred.
+
+\subsubsection{Commit XIV (a404c25) - 08/12/2026: printing at the end of the run}
+\begin{diffsnippet}
+  cout << "Number of collisions: " << bg_species.get_num_collisions() << endl;
++ bg_species.print_collision_type_stats();
+\end{diffsnippet}
+\texttt{Atmosphere::run\_simulation} calls the function once after the time loop, so the line appears in \texttt{console.out}
+directly below the existing collision count.
+
+\subsection{Meaning of the printed percentages}
+The percentage is the fraction of the \ce{H-CO2} \emph{collisions that took place}, not an average of $P_{\mathrm{inel}}(E)$ over
+the table. It is weighted by where, and at which energy, the collisions happen. Over the energy grid $P_{\mathrm{inel}}$ ranges
+from 0.19 to 0.53 (0.390, 0.525, 0.528 at 0.1, 1, 5 eV), and an observed fraction near 0.49 is consistent with most collisions
+occurring at energies where $P_{\mathrm{inel}}\approx0.5$. The probability that a collision is \emph{both} with \ce{CO2} and inelastic
+is
+\begin{equation}
+    P(\ce{CO2}\wedge\mathrm{inel}\mid\text{collision}) = \frac{n_{\ce{CO2}}\sigma_{\mathrm{tot},\ce{CO2}}}{\sum_i n_i\sigma_{\mathrm{tot},i}}
+    \Bigl(1-\frac{\sigma_{\mathrm{el}}}{\sigma_{\mathrm{tot}}}\Bigr)
+    = \frac{n_{\ce{CO2}}\,(\sigma_{\mathrm{tot}}-\sigma_{\mathrm{el}})}{\sum_i n_i\sigma_{\mathrm{tot},i}},
+\end{equation}
+using the partner selection of Commit I.
+
+\subsection{Verification that the physics is unchanged}
+Test. The executable built from the last commit before the declaration (84d743e) and the executable built from the tip of
+\texttt{test} (a404c25) were run with \textbf{the same configuration} (species file with the \emph{total} table and the
+\texttt{elastic\_sigma\_file} key; the old executable ignores the key), the same input files and the same \texttt{rng\_seed}
+(7), 100 particles, 90{,}000{,}000 time steps, for the low (LSA) and the high (HSA) solar activity atmosphere.
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item All files in \texttt{output/} (energy distribution functions, statistics, \dots) are byte-for-byte identical
+    between the two executables for both atmospheres. The console output is identical apart from the added line.
+    \item Number of collisions: 1{,}598{,}136 (LSA) and 872{,}239 (HSA) in both; total loss rates $3.21152\times10^{25}$ (LSA, new) and
+    $1.33472\times10^{25}$ (HSA, identical for the old and the new executable).
+    \item Declared: LSA 1{,}530{,}783 \ce{H-CO2} collisions, 50.84 \% elastic and 49.16 \% inelastic; HSA 820{,}884 collisions,
+    50.92 \% elastic and 49.08 \% inelastic.
+    \item Repeatability: the same seed with the new executable twice gives identical output (including the declaration counts).
+\end{itemize}
+Conclusion: the declaration does not alter the trajectories, the collisions, the angles, or the escape results. This is a
+stronger test than an average over runs, because with the same seed any difference would show.
+Not tested here: statistical agreement of the observed fraction with $\sum_k P_{\mathrm{inel}}(E_k)/N$ over the actual
+collision energies (a unit test of the function against $1-\sigma_{\mathrm{el}}/\sigma_{\mathrm{tot}}$ at fixed energies was done
+earlier: $4\times10^{6}$ draws per energy); the counts could in addition be compared with the expected number $\sum_k P_{\mathrm{inel}}(E_k)$
+and standard deviation $\sqrt{\sum_k P_{\mathrm{inel}}(E_k)(1-P_{\mathrm{inel}}(E_k))}$ (Poisson-binomial) by accumulating these two sums in the code.
+
+\subsection{Limits and points that remain}
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+    \item \textbf{Runs with the declaration use $\sigma_{\mathrm{tot}}$ for the collision rate}; the finished
+    elastic-only sets use $\sigma_{\mathrm{el}}$ as the total. The two are different experiments and must not be compared as a test
+    of the code; for the code, compare only runs that differ in the declaration alone (as above).
+    \item The cross sections are tabulated only to 5 eV; above, the end values are used (identically for both tables).
+    \item The collision probability uses the tracked particle's speed, not the relative speed, and at most one collision is
+    selected per time step (existing model assumptions, not changed here).
+    \item The existing collision counter \texttt{num\_collisions} is an \texttt{int} (maximum $2.1\times10^{9}$). At production size
+    ($10^5$ particles) it is of order $10^{9}$ for H--\ce{CO2} with the total cross section; check
+    \texttt{grep "Number of collisions" console.out} for a negative or small value. This affects only the printed number (it is
+    not used in the physics), not the declaration counters, which are \texttt{long}.
+    \item One \texttt{Background\_Species} object is used, single-threaded; if the program were ever parallelised the generator and counters would need protection.
+    \item The declaration is not yet used: \texttt{get\_collision\_inelastic()} is called in the next step, where the energy loss
+    $\Delta E$ is applied to the collisions declared inelastic. The shape of the angular distribution of an inelastic collision
+    (here the elastic one is used for both) is a separate approximation of that step.
+\end{itemize}
