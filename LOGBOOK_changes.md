@@ -527,3 +527,8 @@ Momentum-transfer cross section at 1 eV: declaration runs about 6.0e-17 cm^2; to
 Launch-commit angle and total files have the same data (md5) as the files now on `test`.
 OPEN: the small rise against elastic only is not explained (candidate, untested: at most one collision per time step, so extra CO2 collisions displace O/N2 collisions when tau per step is not small; test by halving dt).
 PROPOSED (needs the user's consent): a run with summed all-level angle files and total sigma (configuration and data only, no code change).
+
+## A77 (22 Dec 2026) - why set 3 (total sigma, elastic angles) escapes slightly more than set 2 (elastic only): time-step saturation is a candidate
+CHECKED: between the set-2 launch commit (e7e1556) and test, the run inputs differ only in the CO2 species config and file names/added files (elastic data identical, md5); O, N2, CO and main settings unchanged.
+ESTIMATE (HSA densities, 2 eV H, dt 0.0005 s, sigma at 1 eV): tau per step set2 / set3: 141 / 289 (80 km), 8.3 / 17 (100 km), 0.55 / 1.09 (120 km), 0.14 / 0.26 (130 km), 0.042 / 0.077 (140 km), 0.0025 / 0.0038 (180 km). The code selects at most one collision per step, so where tau is not small, extra CO2 collisions replace O/N2/CO collisions (which deflect strongly) by CO2 collisions with elastic angles (which hardly deflect): O collisions per step in set3/set2 about 0.49 (80-100 km), 0.79 (120 km), 0.94 (130 km), 0.98 (140 km).
+STATUS: candidate explanation, sign agrees; size of the effect on escape NOT shown. Existing model property (also in the baseline). TEST: set 2 and set 3 with dt 0.0001 s and 450,000,000 steps (about 5 times the run time): if the difference shrinks or changes sign, saturation is the cause.
